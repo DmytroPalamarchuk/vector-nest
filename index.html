@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Arrange SVG parts on sheets directly in your browser.">
+  <title>Vector Nest</title>
+  <link rel="icon" type="image/svg+xml" href="./web/favicon.svg">
+  <link rel="stylesheet" href="./web/style.css">
+  <script type="module" src="./web/app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>Vector Nest</h1></div>
+    <p class="masthead-description">Arrange SVG parts on sheets</p>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar" aria-label="Layout setup">
+      <section>
+        <div class="section-title"><h2>Parts</h2><button type="button" id="example" class="quiet">Load example</button></div>
+        <label class="drop" id="drop">
+          <input id="files" type="file" accept=".svg,image/svg+xml" multiple aria-describedby="upload-note">
+          <span class="drop-icon" aria-hidden="true">+</span>
+          <strong>Choose SVG files</strong>
+          <span>or drag and drop them here</span>
+        </label>
+        <p class="upload-note" id="upload-note">SVG files are processed on your device.</p>
+        <p id="import-error" class="error import-error" role="alert"></p>
+        <div id="import-progress" class="import-progress" hidden>
+          <div class="progress-heading"><label id="import-message" for="import-meter"></label><span id="import-percent" aria-hidden="true"></span></div>
+          <progress id="import-meter" max="100" value="0"></progress>
+        </div>
+        <p id="import-status" class="sr-only" role="status"></p>
+        <p class="source" id="source"></p>
+        <ul id="parts" class="parts" aria-label="Recognized parts"></ul>
+      </section>
+      <form id="settings">
+        <div class="section-title"><h2>Sheet settings</h2><span class="unit">SVG units</span></div>
+        <div class="fields">
+          <div class="field">
+            <label for="width">Width</label>
+            <input id="width" type="number" min="0.01" max="1000000" step="any" required value="360" aria-describedby="width-error">
+            <span id="width-error" class="dimension-error error" hidden></span>
+          </div>
+          <div class="field">
+            <label for="height">Height</label>
+            <input id="height" type="number" min="0.01" max="1000000" step="any" required value="220" aria-describedby="height-error">
+            <span id="height-error" class="dimension-error error" hidden></span>
+          </div>
+          <label class="field">Gap<input id="gap" type="number" min="0" max="1000000" step="any" required value="8"></label>
+          <label class="field">Rotation step
+            <select id="rotation"><option value="0">No rotation</option><option value="90" selected>90°</option><option value="45">45°</option><option id="custom-rotation-option" value="custom">Custom</option></select>
+          </label>
+          <label class="field" id="custom-rotation-field" hidden>Custom step (°)
+            <input id="custom-rotation" type="number" min="1" max="360" step="any" value="30" required disabled>
+          </label>
+        </div>
+        <fieldset class="margin-fields">
+          <legend>Sheet margins</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="margin-top">Top</label>
+              <input id="margin-top" type="number" min="0" max="1000000" step="any" required value="0" aria-describedby="margin-top-error">
+              <span id="margin-top-error" class="dimension-error error" hidden></span>
+            </div>
+            <div class="field">
+              <label for="margin-right">Right</label>
+              <input id="margin-right" type="number" min="0" max="1000000" step="any" required value="0" aria-describedby="margin-right-error">
+              <span id="margin-right-error" class="dimension-error error" hidden></span>
+            </div>
+            <div class="field">
+              <label for="margin-bottom">Bottom</label>
+              <input id="margin-bottom" type="number" min="0" max="1000000" step="any" required value="0" aria-describedby="margin-bottom-error">
+              <span id="margin-bottom-error" class="dimension-error error" hidden></span>
+            </div>
+            <div class="field">
+              <label for="margin-left">Left</label>
+              <input id="margin-left" type="number" min="0" max="1000000" step="any" required value="0" aria-describedby="margin-left-error">
+              <span id="margin-left-error" class="dimension-error error" hidden></span>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="algorithm-fields">
+          <legend>Layout algorithm</legend>
+          <label class="field">Method
+            <select id="algorithm">
+              <option value="hybrid" selected>Hybrid (raster + genetic)</option>
+              <option value="quick">Quick (rectangles)</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset class="algorithm-fields" id="debug-settings" hidden disabled>
+          <legend>Debug settings</legend>
+          <label class="field">Quality cell size
+            <input id="evaluation-step" type="number" min="0.01" max="1000000" step="any" value="4" required>
+          </label>
+          <fieldset class="fields hybrid-fields" id="hybrid-settings">
+            <legend class="sr-only">Hybrid search settings</legend>
+            <label class="field">Placement cell size
+              <input id="placement-step" type="number" min="0.01" max="1000000" step="any" value="4" required>
+            </label>
+            <label class="field">Population
+              <input id="population" type="number" min="1" max="100" step="1" value="20" required>
+            </label>
+            <label class="field">Generations
+              <input id="generations" type="number" min="1" max="200" step="1" value="12" required>
+            </label>
+            <label class="field">Random seed
+              <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
+            </label>
+            <label class="cluster-setting"><input id="clustering" type="checkbox" checked> Group offspring by size</label>
+          </fieldset>
+        </fieldset>
+        <p id="sheet-note" role="status" hidden></p>
+        <div class="run-controls">
+          <button type="submit" class="primary" id="run" disabled>Arrange parts</button>
+          <button type="button" id="stop" hidden>Stop</button>
+        </div>
+        <div id="arrange-progress" class="progress-panel" hidden>
+          <div class="progress-heading">
+            <label id="arrange-message" for="arrange-meter">Arranging parts</label>
+            <span id="arrange-percent" aria-hidden="true">0%</span>
+          </div>
+          <progress id="arrange-meter" max="100" value="0" aria-describedby="arrange-eta"></progress>
+          <p id="arrange-eta" class="progress-estimate" hidden></p>
+        </div>
+      </form>
+      <p id="layout-error" class="error" role="alert"></p>
+    </aside>
+    <section class="results" aria-labelledby="preview-title">
+      <header class="results-header">
+        <div><h2 id="preview-title">Sheet preview</h2><p id="size">Arrange your parts to preview a sheet.</p></div>
+        <nav class="sheet-nav" aria-label="Sheet navigation">
+          <button type="button" id="previous-sheet" aria-label="Previous sheet" disabled><span aria-hidden="true"></span></button>
+          <span id="sheet-number" aria-live="polite">No sheets</span>
+          <button type="button" id="next-sheet" aria-label="Next sheet" disabled><span aria-hidden="true"></span></button>
+        </nav>
+      </header>
+      <div class="stage" id="stage">
+        <p id="empty">Upload SVG files or load the example to get started.</p>
+        <img id="preview" alt="Arranged SVG parts" hidden>
+      </div>
+      <footer class="results-footer">
+        <div>
+          <p id="status" role="status"></p>
+          <p id="quality" hidden></p>
+        </div>
+        <a id="download" class="button" hidden>Download SVG</a>
+      </footer>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <nav class="project-links" aria-label="Project information">
+        <a href="https://github.com/DmytroPalamarchuk/vector-nest">GitHub</a>
+        <a href="https://github.com/DmytroPalamarchuk/vector-nest/issues/new/choose">Report an issue</a>
+        <a href="./LICENSE" rel="license">MIT License</a>
+      </nav>
+      <p>Created by <a href="https://github.com/DmytroPalamarchuk">Dmytro Palamarchuk</a></p>
+    </div>
+  </footer>
+  <dialog class="import-dialog" id="import-dialog" aria-labelledby="picker-title">
+    <header class="picker-header">
+      <div>
+        <h2 id="picker-title">Import SVG parts</h2>
+        <p>Double-click a frame or use the checkboxes to select parts.</p>
+      </div>
+      <div id="picker-files" class="picker-files" role="tablist" aria-label="SVG files"></div>
+    </header>
+    <div id="picker-content" class="picker-content" role="tabpanel">
+      <section class="picker-preview" aria-label="SVG preview">
+        <div id="picker-art">
+          <img id="picker-image" alt="">
+          <div id="picker-frames" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="picker-structure" aria-label="SVG structure">
+        <div class="picker-tree-header">
+          <h3>SVG structure</h3>
+          <p>Solid frames are selected. Expand a group to see its nested frames.</p>
+        </div>
+        <div id="picker-tree"></div>
+      </section>
+    </div>
+    <footer class="picker-footer">
+      <fieldset id="picker-action">
+        <legend id="picker-existing"></legend>
+        <label><input type="radio" name="import-action" value="append" checked> Add to existing parts</label>
+        <label><input type="radio" name="import-action" value="replace"> Replace all parts</label>
+      </fieldset>
+      <p id="picker-error" class="error" role="status"></p>
+      <div class="picker-controls">
+        <button type="button" id="picker-cancel">Cancel</button>
+        <button type="button" id="picker-confirm" class="primary">Import parts</button>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>

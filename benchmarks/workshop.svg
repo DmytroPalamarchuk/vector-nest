@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360">
+  <g id="Angle bracket" transform="translate(10 12)" fill="#227c73">
+    <path d="M0 0h168v45H62v74H0z"/>
+  </g>
+  <g id="Mounting plate" transform="translate(220 12)" fill="#e59462">
+    <path fill-rule="evenodd" d="M14 0h112l14 14v60l-14 14H14L0 74V14zM30 44a12 12 0 1 0 24 0 12 12 0 1 0-24 0zm56 0a12 12 0 1 0 24 0 12 12 0 1 0-24 0z"/>
+  </g>
+  <g id="Round spacer" transform="translate(388 14)" fill="#426fa2">
+    <path fill-rule="evenodd" d="M0 39a39 39 0 1 1 78 0 39 39 0 1 1-78 0zm26 0a13 13 0 1 0 26 0 13 13 0 1 0-26 0z"/>
+  </g>
+  <g id="Housing" transform="translate(12 150)" fill="#4b88ad">
+    <path d="M28 0h97l20 20v76H0V26z"/>
+  </g>
+  <g id="Corner tab" transform="translate(190 143)" fill="#72ada4">
+    <polygon points="0,0 81,0 81,54 26,54 26,116 0,116"/>
+  </g>
+  <g id="Capsule" transform="translate(314 151)" fill="#dfaa58">
+    <rect width="118" height="54" rx="27"/>
+  </g>
+  <g id="Artwork plate" transform="translate(14 278)">
+    <rect width="106" height="56" rx="9" fill="#df866a"/>
+    <image x="40" y="16" width="26" height="24" preserveAspectRatio="none" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAALklEQVR4nGNgGBDw/9vd/yBMkmKiNKErwqsJlyROTSRrINlJ6IrICimiFFMdAADDeGrdqw+sOwAAAABJRU5ErkJggg=="/>
+  </g>
+  <g id="Shim" transform="translate(173 278)" fill="#79b0b7">
+    <polygon points="0,0 142,0 127,36 0,36"/>
+  </g>
+</svg>

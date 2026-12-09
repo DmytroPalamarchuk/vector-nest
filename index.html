@@ -105,9 +105,13 @@
             <label class="field">Generations
               <input id="generations" type="number" min="1" max="200" step="1" value="12" required>
             </label>
-            <label class="field">Random seed
-              <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
-            </label>
+            <div class="field seed-field">
+              <label for="seed">Random seed</label>
+              <div class="seed-controls">
+                <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required>
+                <button type="button" id="generate-seed" aria-label="Generate random seed" title="Generate random seed"><span aria-hidden="true">↻</span></button>
+              </div>
+            </div>
             <label class="cluster-setting"><input id="clustering" type="checkbox" checked> Group offspring by size</label>
           </fieldset>
         </fieldset>
@@ -116,6 +120,7 @@
           <button type="submit" class="primary" id="run" disabled>Arrange parts</button>
           <button type="button" id="stop" hidden>Stop</button>
         </div>
+        <button type="button" id="retry-layout" hidden>Try another layout</button>
         <div id="arrange-progress" class="progress-panel" hidden>
           <div class="progress-heading">
             <label id="arrange-message" for="arrange-meter">Arranging parts</label>
@@ -144,6 +149,7 @@
         <div>
           <p id="status" role="status"></p>
           <p id="quality" hidden></p>
+          <p id="result-seed" hidden></p>
         </div>
         <a id="download" class="button" hidden>Download SVG</a>
       </footer>

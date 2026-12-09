@@ -1,3 +1,4 @@
+import { compareQuality } from '../core/quality.mjs';
 import { growSheetToFit, sheetPadding, sheetRequirements } from '../core/sheet.mjs';
 import { pickImport } from './import-picker.mjs';
 import { describeGeometry } from './part-meta.mjs';
@@ -13,11 +14,13 @@ const sheetNumber = byId('sheet-number');
 const preview = byId('preview');
 const download = byId('download');
 const run = byId('run');
+const retry = byId('retry-layout');
 const stop = byId('stop');
 const arrangeProgress = byId('arrange-progress');
 const arrangeEta = byId('arrange-eta');
 const status = byId('status');
 const quality = byId('quality');
+const resultSeed = byId('result-seed');
 const form = byId('settings');
 const widthInput = byId('width');
 const heightInput = byId('height');
@@ -26,6 +29,7 @@ const algorithmInput = byId('algorithm');
 const customRotation = byId('custom-rotation');
 const debugSettings = byId('debug-settings');
 const hybridSettings = byId('hybrid-settings');
+const seedInput = byId('seed');
 const debugMode = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
   new URLSearchParams(location.search).get('debug') === '1';
 const marginInputs = ['top', 'right', 'bottom', 'left'].map(side => [side, byId(`margin-${side}`)]);
@@ -37,6 +41,7 @@ let sourceSequence = 0;
 let layout;
 let previewUrl;
 let arrangement;
+let lastSearchSeed;
 let importController;
 let sheetIndex = 0;
 
@@ -51,6 +56,8 @@ function showError(id, message = '') {
 function setControls() {
   run.disabled = Boolean(importController) || !parts.size || Boolean(arrangement) ||
     Array.from(form.elements).some(input => input.willValidate && !input.validity.valid);
+  retry.hidden = layout?.seed === undefined;
+  retry.disabled = run.disabled;
   stop.hidden = !arrangement;
 }
 
@@ -69,6 +76,14 @@ function syncAlgorithmFields() {
 function debugNumber(id) {
   const input = byId(id);
   return debugMode ? input.valueAsNumber : Number(input.defaultValue);
+}
+
+function randomSeed(...excluded) {
+  const value = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(value);
+  } while (excluded.includes(value[0]));
+  return value[0];
 }
 
 function sheetSettings() {
@@ -217,6 +232,7 @@ function showSheet() {
   const shown = Boolean(layout);
   preview.hidden = !shown;
   quality.hidden = !shown;
+  resultSeed.hidden = !debugMode || layout?.seed === undefined;
   byId('empty').hidden = shown;
   download.hidden = !shown;
   previousSheet.disabled = !shown || sheetIndex === 0;
@@ -232,7 +248,7 @@ function showSheet() {
   const index = sheetIndex;
   const sheet = layout.sheets[index];
   const { width, height } = layout.settings;
-  previewUrl = svgUrl(sheetSvg(sheet, parts, layout.settings));
+  previewUrl = svgUrl(sheetSvg(sheet, parts, layout.settings, layout.seed));
   preview.src = previewUrl;
   preview.style.aspectRatio = String(width / height);
   preview.style.width = `min(100%, 680px, ${63 * width / height}vh)`;
@@ -243,13 +259,15 @@ function showSheet() {
   status.textContent = `${layout.stopped ? 'Stopped · ' : ''}${parts.size} parts · ${quantity(layout.sheets.length, 'sheet')} · ${sheet.length} on this sheet`;
   const { occupancy, lastHeight } = layout.quality;
   quality.textContent = `${(100 * occupancy).toFixed(1)}% average occupancy · ${lastHeight.toFixed(2)} units used on the last sheet`;
+  resultSeed.textContent = resultSeed.hidden ? '' : `Layout seed: ${layout.seed}`;
 }
 
 function resetLayout() {
-  stopArrangement();
   arrangeProgress.hidden = true;
   layout = undefined;
+  lastSearchSeed = undefined;
   sheetIndex = 0;
+  stopArrangement();
   showSheet();
 }
 
@@ -457,10 +475,16 @@ function loadExample(initial = false) {
   }, { example: true, initial });
 }
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (run.disabled) return;
-  resetLayout();
+function acceptLayout(task, result, stopped = false) {
+  if (layout && compareQuality(result.quality, layout.quality) >= 0) return false;
+  layout = { ...result, settings: task.settings, seed: task.seed, stopped };
+  sheetIndex = Math.min(sheetIndex, layout.sheets.length - 1);
+  showSheet();
+  return true;
+}
+
+async function arrange(tryAnother = false) {
+  if (!tryAnother) resetLayout();
   showError('layout-error');
   const settings = {
     ...sheetSettings(),
@@ -472,10 +496,12 @@ form.addEventListener('submit', async event => {
     placementStep: debugNumber('placement-step'),
     population: debugNumber('population'),
     generations: debugNumber('generations'),
-    seed: debugNumber('seed'),
+    seed: tryAnother ? randomSeed(layout.seed, lastSearchSeed) : debugNumber('seed'),
     clustering: debugMode ? byId('clustering').checked : byId('clustering').defaultChecked,
   };
-  const task = { controller: new AbortController(), percent: 0, message: 'Preparing raster masks…' };
+  const seed = options.method === 'hybrid' ? options.seed : undefined;
+  lastSearchSeed = seed;
+  const task = { controller: new AbortController(), settings, seed, percent: 0, message: 'Preparing raster masks…' };
   arrangement = task;
   setControls();
   showArrangeProgress(task.message, task.percent);
@@ -497,7 +523,8 @@ form.addEventListener('submit', async event => {
     if (arrangement !== task) return;
     const worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
     task.worker = worker;
-    task.message = options.method === 'hybrid' ? 'Searching layouts…' : 'Arranging parts…';
+    task.message = tryAnother ? 'Searching for another layout…' :
+      options.method === 'hybrid' ? 'Searching layouts…' : 'Arranging parts…';
     showArrangeProgress(task.message, task.percent);
     task.etaTimer = setInterval(() => refreshEta(task), 1000);
     worker.onmessage = ({ data }) => {
@@ -518,10 +545,11 @@ form.addEventListener('submit', async event => {
         task.message = `Generation ${data.generation} of ${data.generations}`;
         showArrangeProgress(task.message, task.percent);
       } else {
+        const accepted = acceptLayout(task, data);
         stopArrangement();
-        layout = { settings, sheets: data.sheets, quality: data.quality };
-        showSheet();
-        showArrangeProgress('Arrangement complete', 100);
+        const message = !tryAnother ? 'Arrangement complete' :
+          accepted ? 'Better layout found' : 'Kept the previous layout';
+        showArrangeProgress(message, 100);
         showArrangeEta();
       }
     };
@@ -530,9 +558,25 @@ form.addEventListener('submit', async event => {
   } catch (error) {
     fail(error.message);
   }
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!run.disabled) arrange();
+});
+retry.addEventListener('click', () => {
+  if (!retry.hidden && !retry.disabled) arrange(true);
+});
+byId('generate-seed').addEventListener('click', () => {
+  seedInput.value = randomSeed(seedInput.valueAsNumber);
+  setControls();
 });
 
 form.addEventListener('input', ({ target }) => {
+  if (target === seedInput) {
+    setControls();
+    return;
+  }
   if (layout || arrangement) resetLayout();
   showError('layout-error');
   if (target === algorithmInput || target === rotationInput) syncAlgorithmFields();
@@ -549,17 +593,11 @@ form.addEventListener('input', ({ target }) => {
 stop.addEventListener('click', () => {
   const task = arrangement;
   if (!task) return;
-  const best = task.best;
-  const settings = sheetSettings();
+  const accepted = task.best && acceptLayout(task, task.best, true);
   stopArrangement();
-  showArrangeProgress('Arrangement stopped', task.percent);
+  showArrangeProgress(!accepted && layout ? 'Stopped · kept the previous layout' : 'Arrangement stopped', task.percent);
   showArrangeEta();
-  if (best) {
-    layout = { ...best, settings, stopped: true };
-    showSheet();
-  } else {
-    status.textContent = 'Layout stopped.';
-  }
+  if (!layout) status.textContent = 'Layout stopped.';
 });
 previousSheet.addEventListener('click', () => {
   sheetIndex--;

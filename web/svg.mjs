@@ -338,8 +338,9 @@ function positionedPart(part, { x, y, angle, minX, minY }) {
   return group;
 }
 
-export function sheetSvg(sheet, parts, { width, height }) {
+export function sheetSvg(sheet, parts, { width, height }, seed) {
   const root = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
+  if (seed !== undefined) root.setAttribute('data-vector-nest-seed', String(seed));
   for (const position of sheet) root.append(positionedPart(parts.get(position.id), position));
   return serializer.serializeToString(root);
 }

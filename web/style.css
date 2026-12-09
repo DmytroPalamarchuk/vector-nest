@@ -85,6 +85,11 @@ select { appearance: none; padding-right: 1.9rem; background-image:
 .margin-fields, .algorithm-fields, .hybrid-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .margin-fields legend, .algorithm-fields > legend { padding: 0; margin-bottom: .4rem; font-size: .9rem; font-weight: 600; }
 .algorithm-fields { display: grid; gap: .65rem; }
+.seed-field { grid-column: 1 / -1; }
+.seed-controls { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: .4rem; }
+.seed-controls input { appearance: textfield; }
+.seed-controls input::-webkit-inner-spin-button, .seed-controls input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.seed-controls button { padding: 0; font-size: 1.3rem; }
 .cluster-setting { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem; font-size: .86rem; }
 .cluster-setting input { accent-color: var(--accent); }
 .import-progress, .progress-panel { display: grid; gap: .3rem; }
@@ -123,6 +128,7 @@ select { appearance: none; padding-right: 1.9rem; background-image:
 .results-header, .results-footer { padding: .95rem 1.2rem; flex-wrap: wrap; }
 .results-header h2 { font-size: 1.11rem; }
 #quality { margin-top: .2rem; font-size: .86rem; font-variant-numeric: tabular-nums; }
+#result-seed { margin-top: .2rem; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .sheet-nav { display: flex; align-items: center; gap: .6rem; }
 .sheet-nav button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 .sheet-nav button span { width: .55rem; height: .55rem; border: solid currentColor; border-width: 0 2px 2px 0; }

@@ -7,7 +7,7 @@
   <title>Vector Nest</title>
   <link rel="icon" type="image/svg+xml" href="./web/favicon.svg">
   <link rel="stylesheet" href="./web/style.css?v=2">
-  <script type="module" src="./web/app.mjs?v=2"></script>
+  <script type="module" src="./web/app.mjs?v=5"></script>
 </head>
 <body>
   <header class="masthead">
@@ -38,7 +38,10 @@
           <progress id="import-meter" max="100" value="0"></progress>
         </div>
         <p id="import-status" class="sr-only" role="status"></p>
-        <p class="source" id="source"></p>
+        <div class="source" id="source-summary" hidden>
+          <p id="source"></p>
+          <p id="part-size-range"></p>
+        </div>
         <ul id="parts" class="parts" aria-label="Recognized parts"></ul>
       </section>
       <form id="settings">

@@ -2,7 +2,7 @@ import { compareQuality } from '../core/quality.mjs';
 import { growSheetToFit, sheetPadding, sheetRequirements } from '../core/sheet.mjs';
 import { openCanvasStorage, readCanvas, writeCanvas } from './canvas-storage.mjs';
 import { pickImport } from './import-picker.mjs?v=2';
-import { describeGeometry } from './part-meta.mjs';
+import { describeGeometry, describeSizeRange } from './part-meta.mjs?v=5';
 import { prepareRasterParts } from './rasterize.mjs?v=2';
 import { importPart, prepareSvg, restorePartNode, serializePart, sheetSvg, thumbnail } from './svg.mjs?v=2';
 
@@ -334,7 +334,7 @@ function resetCanvas() {
   for (const part of parts.values()) URL.revokeObjectURL(part.thumbnailUrl);
   parts.clear();
   partsList.replaceChildren();
-  byId('source').textContent = '';
+  showSourceSummary();
   showError('import-error');
   showError('layout-error');
   showSheetNote();
@@ -349,9 +349,12 @@ function quantity(count, singular, plural = `${singular}s`) {
 }
 
 function showSourceSummary() {
-  const sourceNames = new Map(Array.from(parts.values(), part => [part.sourceId, part.fileName]));
+  const imported = [...parts.values()];
+  const sourceNames = new Map(imported.map(part => [part.sourceId, part.fileName]));
   const summary = sourceNames.size === 1 ? sourceNames.values().next().value : quantity(sourceNames.size, 'SVG file');
-  byId('source').textContent = parts.size ? `${summary} · ${quantity(parts.size, 'part')}` : '';
+  byId('source-summary').hidden = !imported.length;
+  byId('source').textContent = imported.length ? `${summary} · ${quantity(imported.length, 'part')}` : '';
+  byId('part-size-range').textContent = imported.length ? describeSizeRange(imported) : '';
 }
 
 function partRow(part, url) {

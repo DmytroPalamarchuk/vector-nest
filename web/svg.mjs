@@ -338,6 +338,22 @@ function positionedPart(part, { x, y, angle, minX, minY }) {
   return group;
 }
 
+export function serializePart(node) {
+  return new Blob([serializer.serializeToString(node)], { type: 'image/svg+xml' });
+}
+
+export async function restorePartNode(svg) {
+  const node = new DOMParser().parseFromString(await svg.text(), 'image/svg+xml').documentElement;
+  if (node.localName !== 'g' || node.namespaceURI !== SVG) throw new Error('Invalid saved SVG part.');
+  // The standalone fragment declares the namespace that the sheet already provides.
+  node.removeAttribute('xmlns');
+  for (const definition of node.querySelectorAll('[id^="vector-nest-ref-"]')) {
+    const match = /^vector-nest-ref-(\d+)$/.exec(definition.id);
+    if (match) resourceId = Math.max(resourceId, Number(match[1]));
+  }
+  return node;
+}
+
 export function sheetSvg(sheet, parts, { width, height }, seed) {
   const root = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}` });
   if (seed !== undefined) root.setAttribute('data-vector-nest-seed', String(seed));

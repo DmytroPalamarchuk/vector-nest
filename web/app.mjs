@@ -1,9 +1,10 @@
 import { compareQuality } from '../core/quality.mjs';
 import { growSheetToFit, sheetPadding, sheetRequirements } from '../core/sheet.mjs';
+import { openCanvasStorage, readCanvas, writeCanvas } from './canvas-storage.mjs';
 import { pickImport } from './import-picker.mjs';
 import { describeGeometry } from './part-meta.mjs';
 import { prepareRasterParts } from './rasterize.mjs';
-import { importPart, prepareSvg, sheetSvg, thumbnail } from './svg.mjs';
+import { importPart, prepareSvg, restorePartNode, serializePart, sheetSvg, thumbnail } from './svg.mjs';
 
 const byId = id => document.getElementById(id);
 const filesInput = byId('files');
@@ -23,6 +24,7 @@ const status = byId('status');
 const quality = byId('quality');
 const resultSeed = byId('result-seed');
 const form = byId('settings');
+const settingsFields = form.querySelectorAll('input, select');
 const widthInput = byId('width');
 const heightInput = byId('height');
 const rotationInput = byId('rotation');
@@ -45,6 +47,7 @@ let arrangement;
 let lastSearchSeed;
 let importController;
 let sheetIndex = 0;
+let canvasStorage;
 
 function svgUrl(svg) {
   return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -52,6 +55,57 @@ function svgUrl(svg) {
 
 function showError(id, message = '') {
   byId(id).textContent = message;
+}
+
+function saveCanvas() {
+  if (!canvasStorage) return;
+  const settings = Object.fromEntries(Array.from(settingsFields, field =>
+    [field.id, field.type === 'checkbox' ? field.checked : field.value]));
+  const savedParts = Array.from(parts, ([id, { node, thumbnailUrl, ...part }]) => [id, part]);
+  writeCanvas(canvasStorage, { parts: savedParts, settings, layout, sheetIndex, lastSearchSeed }).then(
+    () => showError('storage-error'),
+    () => showError('storage-error', 'This browser could not save the latest canvas changes.'),
+  );
+}
+
+async function initializeCanvas() {
+  const workspace = document.querySelector('.workspace');
+  workspace.inert = true;
+  try {
+    canvasStorage = await openCanvasStorage();
+    const saved = await readCanvas(canvasStorage);
+    if (!saved) {
+      loadExample(true);
+      return;
+    }
+    const restoredParts = await Promise.all(saved.parts.map(async ([id, part]) =>
+      [id, { ...part, node: await restorePartNode(part.svg) }]));
+    for (const field of settingsFields) {
+      const value = saved.settings[field.id];
+      if (field.type === 'checkbox' && typeof value === 'boolean') field.checked = value;
+      if (field.type !== 'checkbox' && typeof value === 'string') field.value = value;
+    }
+    syncAlgorithmFields();
+    const rows = document.createDocumentFragment();
+    for (const [id, part] of restoredParts) {
+      part.thumbnailUrl = svgUrl(thumbnail(part));
+      parts.set(id, part);
+      partSequence = Math.max(partSequence, Number(id));
+      sourceSequence = Math.max(sourceSequence, part.sourceId);
+      rows.append(partRow(part, part.thumbnailUrl));
+    }
+    partsList.append(rows);
+    showSourceSummary();
+    layout = saved.layout;
+    sheetIndex = saved.sheetIndex;
+    lastSearchSeed = saved.lastSearchSeed;
+    validateSheetDimensions();
+    showSheet();
+  } catch {
+    showError('storage-error', 'This browser could not restore the last canvas.');
+  } finally {
+    workspace.inert = false;
+  }
 }
 
 function setControls() {
@@ -287,10 +341,17 @@ function resetCanvas() {
   resetLayout();
   validateSheetDimensions();
   byId('import-status').textContent = 'Canvas cleared.';
+  saveCanvas();
 }
 
 function quantity(count, singular, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function showSourceSummary() {
+  const sourceNames = new Map(Array.from(parts.values(), part => [part.sourceId, part.fileName]));
+  const summary = sourceNames.size === 1 ? sourceNames.values().next().value : quantity(sourceNames.size, 'SVG file');
+  byId('source').textContent = parts.size ? `${summary} · ${quantity(parts.size, 'part')}` : '';
 }
 
 function partRow(part, url) {
@@ -401,7 +462,7 @@ async function runImport(getFiles, { example = false, initial = false } = {}) {
       const { node, x, y, width, height, contours, images, label } = imported;
       const thumbnailUrl = svgUrl(thumbnail(imported));
       const part = { node, x, y, width, height, contours, images, label, thumbnailUrl,
-        fileName: source.name, sourceId: source.id };
+        svg: serializePart(node), fileName: source.name, sourceId: source.id };
       pending.push(part);
       rows.append(partRow(part, thumbnailUrl));
     }
@@ -412,10 +473,9 @@ async function runImport(getFiles, { example = false, initial = false } = {}) {
     committed = true;
     resizeSheetAfterImport(initial ? [] : jobs);
     showProgress(100, 'Import complete');
-    const sourceNames = new Map(Array.from(parts.values(), part => [part.sourceId, part.fileName]));
-    const summary = sourceNames.size === 1 ? sourceNames.values().next().value : quantity(sourceNames.size, 'SVG file');
-    byId('source').textContent = `${summary} · ${quantity(parts.size, 'part')}`;
+    showSourceSummary();
     byId('import-status').textContent = `Imported ${quantity(pending.length, 'part')}.`;
+    saveCanvas();
   } catch (error) {
     if (!signal.aborted) {
       byId('import-status').textContent = '';
@@ -562,6 +622,7 @@ async function arrange(tryAnother = false) {
           accepted ? 'Better layout found' : 'Kept the previous layout';
         showArrangeProgress(message, 100);
         showArrangeEta();
+        saveCanvas();
       }
     };
     worker.onerror = () => fail('The layout worker failed to start or finish.');
@@ -581,11 +642,13 @@ retry.addEventListener('click', () => {
 byId('generate-seed').addEventListener('click', () => {
   seedInput.value = randomSeed(seedInput.valueAsNumber);
   setControls();
+  saveCanvas();
 });
 
 form.addEventListener('input', ({ target }) => {
   if (target === seedInput) {
     setControls();
+    saveCanvas();
     return;
   }
   if (layout || arrangement) resetLayout();
@@ -600,6 +663,7 @@ form.addEventListener('input', ({ target }) => {
   } else {
     setControls();
   }
+  saveCanvas();
 });
 stop.addEventListener('click', () => {
   const task = arrangement;
@@ -609,14 +673,17 @@ stop.addEventListener('click', () => {
   showArrangeProgress(!accepted && layout ? 'Stopped · kept the previous layout' : 'Arrangement stopped', task.percent);
   showArrangeEta();
   if (!layout) status.textContent = 'Layout stopped.';
+  saveCanvas();
 });
 previousSheet.addEventListener('click', () => {
   sheetIndex--;
   showSheet();
+  saveCanvas();
 });
 nextSheet.addEventListener('click', () => {
   sheetIndex++;
   showSheet();
+  saveCanvas();
 });
 filesInput.addEventListener('change', () => {
   readFiles(filesInput.files);
@@ -638,4 +705,4 @@ drop.addEventListener('drop', event => {
 debugSettings.hidden = !debugMode;
 debugSettings.disabled = !debugMode;
 syncAlgorithmFields();
-loadExample(true);
+initializeCanvas();

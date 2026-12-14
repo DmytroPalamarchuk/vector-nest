@@ -36,8 +36,6 @@ export function pickImport(documents, existingCount, maxParts, signal) {
   const image = byId('picker-image');
   const confirm = byId('picker-confirm');
   const error = byId('picker-error');
-  const action = byId('picker-action');
-  const append = action.querySelector('[value="append"]');
   const listeners = new AbortController();
   const choices = documents.map(({ preview, initial }) => ({
     selected: new Set(initial ?? [preview.tree]),
@@ -51,17 +49,14 @@ export function pickImport(documents, existingCount, maxParts, signal) {
   let nextDescriptionId = 0;
 
   const selection = () => choices[activeIndex];
-  const replacing = () => Boolean(existingCount) && !append.checked;
   const selectedEntries = () => choices.flatMap(({ selected }, index) =>
     Array.from(selected, entry => ({ source: documents[index].source, entry })));
 
   function update() {
     const count = choices.reduce((total, choice) => total + choice.selected.size, 0);
-    const total = count + (replacing() ? 0 : existingCount);
-    const atLimit = total > maxParts;
+    const atLimit = count + existingCount > maxParts;
     confirm.disabled = !count || atLimit;
-    const verb = replacing() ? 'Replace with' : existingCount ? 'Add' : 'Import';
-    confirm.textContent = `${verb} ${count} ${count === 1 ? 'part' : 'parts'}`;
+    confirm.textContent = `Add ${count} ${count === 1 ? 'part' : 'parts'}`;
     error.textContent = atLimit ? `A parts list can contain up to ${maxParts} parts.` : '';
     for (const [index, { chip, countLabel }] of fileChips.entries()) {
       const selectedCount = choices[index].selected.size;
@@ -298,15 +293,11 @@ export function pickImport(documents, existingCount, maxParts, signal) {
       dialog.close();
     }
     signal.throwIfAborted();
-    action.hidden = !existingCount;
-    append.checked = true;
-    byId('picker-existing').textContent = `${existingCount} existing ${existingCount === 1 ? 'part' : 'parts'}`;
     files.replaceChildren(...fileChips.map(({ chip }) => chip));
     files.scrollLeft = 0;
-    action.addEventListener('change', update, { signal: listeners.signal });
     byId('picker-cancel').addEventListener('click', () => dialog.close(), { signal: listeners.signal });
     confirm.addEventListener('click', () => {
-      result = { jobs: selectedEntries(), replace: replacing() };
+      result = selectedEntries();
       dialog.close();
     }, { signal: listeners.signal });
     dialog.addEventListener('close', cleanup, { once: true, signal: listeners.signal });

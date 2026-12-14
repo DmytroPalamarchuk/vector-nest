@@ -17,7 +17,13 @@
   <main class="workspace">
     <aside class="sidebar" aria-label="Layout setup">
       <section>
-        <div class="section-title"><h2>Parts</h2><button type="button" id="example" class="quiet">Load example</button></div>
+        <div class="section-title">
+          <h2>Parts</h2>
+          <div class="parts-actions">
+            <button type="button" id="example" class="quiet">Load example</button>
+            <button type="button" id="clear-canvas" class="quiet" disabled>Clear canvas</button>
+          </div>
+        </div>
         <label class="drop" id="drop">
           <input id="files" type="file" accept=".svg,image/svg+xml" multiple aria-describedby="upload-note">
           <span class="drop-icon" aria-hidden="true">+</span>
@@ -189,15 +195,10 @@
       </section>
     </div>
     <footer class="picker-footer">
-      <fieldset id="picker-action">
-        <legend id="picker-existing"></legend>
-        <label><input type="radio" name="import-action" value="append" checked> Add to existing parts</label>
-        <label><input type="radio" name="import-action" value="replace"> Replace all parts</label>
-      </fieldset>
       <p id="picker-error" class="error" role="status"></p>
       <div class="picker-controls">
         <button type="button" id="picker-cancel">Cancel</button>
-        <button type="button" id="picker-confirm" class="primary">Import parts</button>
+        <button type="button" id="picker-confirm" class="primary">Add parts</button>
       </div>
     </footer>
   </dialog>

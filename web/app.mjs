@@ -8,6 +8,7 @@ import { importPart, prepareSvg, sheetSvg, thumbnail } from './svg.mjs';
 const byId = id => document.getElementById(id);
 const filesInput = byId('files');
 const partsList = byId('parts');
+const clearCanvas = byId('clear-canvas');
 const previousSheet = byId('previous-sheet');
 const nextSheet = byId('next-sheet');
 const sheetNumber = byId('sheet-number');
@@ -54,6 +55,7 @@ function showError(id, message = '') {
 }
 
 function setControls() {
+  clearCanvas.disabled = !parts.size && !importController;
   run.disabled = Boolean(importController) || !parts.size || Boolean(arrangement) ||
     Array.from(form.elements).some(input => input.willValidate && !input.validity.valid);
   retry.hidden = layout?.seed === undefined;
@@ -271,10 +273,20 @@ function resetLayout() {
   showSheet();
 }
 
-function clearParts() {
+function resetCanvas() {
+  importController?.abort();
+  importController = undefined;
+  byId('import-progress').hidden = true;
   for (const part of parts.values()) URL.revokeObjectURL(part.thumbnailUrl);
   parts.clear();
   partsList.replaceChildren();
+  byId('source').textContent = '';
+  showError('import-error');
+  showError('layout-error');
+  showSheetNote();
+  resetLayout();
+  validateSheetDimensions();
+  byId('import-status').textContent = 'Canvas cleared.';
 }
 
 function quantity(count, singular, plural = `${singular}s`) {
@@ -346,6 +358,7 @@ async function runImport(getFiles, { example = false, initial = false } = {}) {
   try {
     await checkpoint(true);
     const files = await getFiles(signal);
+    signal.throwIfAborted();
     const sources = await readSources(files, signal, checkpoint);
     const documents = [];
     for (const [index, source] of sources.entries()) {
@@ -354,22 +367,21 @@ async function runImport(getFiles, { example = false, initial = false } = {}) {
       report(0);
       await checkpoint(true);
       const preview = await withFileName(source.name, () => importPart(source, null, checkpoint, report, true));
+      signal.throwIfAborted();
       const groups = preview.tree.children.filter(entry => entry.bounds?.width > 0 && entry.bounds?.height > 0);
       const initial = example && source.grouped && groups.length ? groups : [preview.tree];
       documents.push({ source, preview, initial });
     }
     byId('import-progress').hidden = true;
-    const choice = initial && !parts.size ? {
-      jobs: documents.flatMap(({ source, initial }) => initial.map(entry => ({ source, entry }))),
-      replace: true,
-    } : await pickImport(documents, parts.size, maxParts, signal);
+    const jobs = initial && !parts.size ?
+      documents.flatMap(({ source, initial }) => initial.map(entry => ({ source, entry }))) :
+      await pickImport(documents, parts.size, maxParts, signal);
     signal.throwIfAborted();
-    if (!choice) {
+    if (!jobs) {
       byId('import-status').textContent = '';
       return;
     }
-    const { jobs, replace } = choice;
-    if (jobs.length + (replace ? 0 : parts.size) > maxParts) {
+    if (jobs.length + parts.size > maxParts) {
       throw new Error(`A parts list can contain up to ${maxParts} parts.`);
     }
     byId('import-progress').hidden = false;
@@ -395,7 +407,6 @@ async function runImport(getFiles, { example = false, initial = false } = {}) {
     }
     resetLayout();
     showError('layout-error');
-    if (replace) clearParts();
     for (const part of pending) parts.set(String(++partSequence), part);
     partsList.append(rows);
     committed = true;
@@ -612,6 +623,7 @@ filesInput.addEventListener('change', () => {
   filesInput.value = '';
 });
 byId('example').addEventListener('click', () => loadExample());
+clearCanvas.addEventListener('click', resetCanvas);
 const drop = byId('drop');
 drop.addEventListener('dragover', event => {
   event.preventDefault();

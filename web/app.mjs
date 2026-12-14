@@ -1,10 +1,10 @@
 import { compareQuality } from '../core/quality.mjs';
 import { growSheetToFit, sheetPadding, sheetRequirements } from '../core/sheet.mjs';
 import { openCanvasStorage, readCanvas, writeCanvas } from './canvas-storage.mjs';
-import { pickImport } from './import-picker.mjs';
+import { pickImport } from './import-picker.mjs?v=2';
 import { describeGeometry } from './part-meta.mjs';
-import { prepareRasterParts } from './rasterize.mjs';
-import { importPart, prepareSvg, restorePartNode, serializePart, sheetSvg, thumbnail } from './svg.mjs';
+import { prepareRasterParts } from './rasterize.mjs?v=2';
+import { importPart, prepareSvg, restorePartNode, serializePart, sheetSvg, thumbnail } from './svg.mjs?v=2';
 
 const byId = id => document.getElementById(id);
 const filesInput = byId('files');

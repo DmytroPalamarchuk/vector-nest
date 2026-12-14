@@ -1,5 +1,5 @@
 import { describeGeometry } from './part-meta.mjs';
-import { thumbnail } from './svg.mjs';
+import { thumbnail } from './svg.mjs?v=2';
 
 const pageSize = 80;
 const elementTypes = {

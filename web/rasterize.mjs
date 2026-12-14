@@ -1,6 +1,6 @@
 import { cellCount, gridSize } from '../core/raster.mjs';
 import { partOrientations } from '../core/sheet.mjs';
-import { rasterSvg } from './svg.mjs';
+import { rasterSvg } from './svg.mjs?v=2';
 
 const maxRasterSide = 4096;
 const maxRasterPixels = 4_000_000;
